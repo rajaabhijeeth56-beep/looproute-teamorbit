@@ -489,6 +489,41 @@ class Endpoints extends _is.EndpointDispatch {
                     params['heavyCapable'],
                   ),
         ),
+        'getState': _is.MethodConnector(
+          name: 'getState',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['looproute'] as _iv4bsrfk.LooprouteEndpoint)
+                  .getState(session),
+        ),
+        'putState': _is.MethodConnector(
+          name: 'putState',
+          params: {
+            'expectedVersion': _is.ParameterDescription(
+              name: 'expectedVersion',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'stateJson': _is.ParameterDescription(
+              name: 'stateJson',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['looproute'] as _iv4bsrfk.LooprouteEndpoint)
+                  .putState(
+                    session,
+                    params['expectedVersion'],
+                    params['stateJson'],
+                  ),
+        ),
       },
     );
   }

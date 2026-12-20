@@ -17,7 +17,9 @@ import 'package:serverpod_auth_idp_client/serverpod_auth_idp_client.dart'
     as _iaic;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'greetings/greeting.dart' as _izw8z7ou;
+import 'looproute/loop_state.dart' as _io0gg7jp;
 export 'greetings/greeting.dart';
+export 'looproute/loop_state.dart';
 export 'client.dart';
 
 class Protocol extends _isc.SerializationManager
@@ -34,13 +36,18 @@ class Protocol extends _isc.SerializationManager
         this,
         types: const [
           _isc.getType<_izw8z7ou.Greeting>,
+          _isc.getType<_io0gg7jp.LoopState>,
           _isc.getType<_izw8z7ou.Greeting?>,
+          _isc.getType<_io0gg7jp.LoopState?>,
         ],
         modules: const [
           _iaic.Protocol.new,
           _iacc.Protocol.new,
         ],
-        classNames: const ['Greeting'],
+        classNames: const [
+          'Greeting',
+          'LoopState',
+        ],
       );
 
   static String? getClassNameFromObjectJson(dynamic data) =>
@@ -70,8 +77,14 @@ class Protocol extends _isc.SerializationManager
     if (t == _izw8z7ou.Greeting) {
       return _izw8z7ou.Greeting.fromJson(data) as T;
     }
+    if (t == _io0gg7jp.LoopState) {
+      return _io0gg7jp.LoopState.fromJson(data) as T;
+    }
     if (t == _isc.getType<_izw8z7ou.Greeting?>()) {
       return (data != null ? _izw8z7ou.Greeting.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_io0gg7jp.LoopState?>()) {
+      return (data != null ? _io0gg7jp.LoopState.fromJson(data) : null) as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(
       t,
@@ -89,6 +102,7 @@ class Protocol extends _isc.SerializationManager
   static String? getClassNameForType(Type type) {
     return switch (type) {
       _izw8z7ou.Greeting => 'Greeting',
+      _io0gg7jp.LoopState => 'LoopState',
       _ => null,
     };
   }
@@ -105,6 +119,8 @@ class Protocol extends _isc.SerializationManager
     switch (data) {
       case _izw8z7ou.Greeting():
         return 'Greeting';
+      case _io0gg7jp.LoopState():
+        return 'LoopState';
     }
     className = _iaic.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -129,6 +145,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'Greeting') {
       return deserialize<_izw8z7ou.Greeting>(data['data']);
+    }
+    if (dataClassName == 'LoopState') {
+      return deserialize<_io0gg7jp.LoopState>(data['data']);
     }
     if (dataClassName.startsWith('serverpod_auth_idp.')) {
       return _iaic.Protocol().deserializeByClassName({

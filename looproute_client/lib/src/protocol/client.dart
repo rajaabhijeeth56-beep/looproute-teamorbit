@@ -427,6 +427,30 @@ class EndpointLooproute extends _isc.EndpointRef {
       'heavyCapable': heavyCapable,
     },
   );
+
+  /// The shared data and the version it was saved at. Before the first save
+  /// the answer is version 0 with a null state.
+  _ida.Future<String> getState() => caller.callServerEndpoint<String>(
+    'looproute',
+    'getState',
+    {},
+  );
+
+  /// Saves the shared data. [expectedVersion] is the version this change was
+  /// based on (0 for the very first save). If someone else saved in between,
+  /// nothing is written and the answer says `conflict`, so the caller reloads
+  /// and tries again.
+  _ida.Future<String> putState(
+    int expectedVersion,
+    String stateJson,
+  ) => caller.callServerEndpoint<String>(
+    'looproute',
+    'putState',
+    {
+      'expectedVersion': expectedVersion,
+      'stateJson': stateJson,
+    },
+  );
 }
 
 class Modules {

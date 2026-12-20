@@ -121,11 +121,11 @@
     fr.onload = function () {
       var img = new Image();
       img.onload = function () {
-        var sc = Math.min(1, 480 / Math.max(img.width, img.height));
+        var sc = Math.min(1, 360 / Math.max(img.width, img.height));
         var c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        cb(c.toDataURL("image/jpeg", 0.7));
+        cb(c.toDataURL("image/jpeg", 0.6));
       };
       img.onerror = function () { cb(null); };
       img.src = fr.result;
@@ -712,7 +712,8 @@
     var left = back
       ? '<button class="iconbtn" data-act="' + (a ? "back" : "loginBack") + '" aria-label="Back">' + icon("back") + "</button>"
       : '<span class="brand">' + icon("logo", 24) + "LoopRoute</span>";
-    return left + '<button class="demo-chip" data-act="demo">Demo</button>';
+    var pill = SYNC.base ? '<span class="sync-pill ' + (SYNC.live ? "on" : "off") + '" title="' + esc(SYNC.live ? "Saved in the Serverpod database and shared with every device" : (SYNC.note || "Not connected: data stays on this device")) + '">' + (SYNC.live ? "Live" : "Offline") + "</span>" : "";
+    return left + '<span class="appbar-right">' + pill + '<button class="demo-chip" data-act="demo">Demo</button></span>';
   }
   function demoHtml() {
     var hh = S.accounts.filter(function (x) { return x.role === "household"; }), by = S.accounts.filter(function (x) { return x.role === "buyer"; });
@@ -721,9 +722,9 @@
       '<p class="muted" style="margin-top:4px">Not part of the app. Use these while presenting.</p>' +
       "<h3>Clock (demo clock: +" + S.clock + ' min)</h3><div class="row2"><button class="btn sec sm" data-act="ff" data-min="30">+30 min</button><button class="btn sec sm" data-act="ff" data-min="1440">+24 h</button></div>' +
       "<h3>Switch account (skips the login, for presenting only)</h3><div class=\"small muted\" style=\"margin-bottom:6px\">Households</div><div class=\"chips\">" + hh.map(sw).join("") + '</div><div class="small muted" style="margin:10px 0 6px">Buyers</div><div class="chips">' + by.map(sw).join("") + "</div>" +
-      '<h3>Data</h3><button class="btn sec sm" data-act="reset">Reset demo data</button>' +
+      '<h3>Data</h3><p class="small muted" style="margin:0 0 8px">' + (SYNC.live ? "Shared: saved in the Serverpod database (save " + SYNC.version + "). Reset wipes it for everyone." : (SYNC.base ? esc(SYNC.note || "Offline: this device only.") : "This device only.")) + '</p><button class="btn sec sm" data-act="reset">Reset demo data</button>' +
       "<h3>Two-minute demo</h3><ol class=\"small\"><li>Log in as a household: tap Use a demo account, pick Sneha, Log in. Tap Plastic, Find a buyer. No conditions to pick.</li><li>Deccan Plastic Recyclers: press +30 min, Jobs, Reserve.</li><li>Pickups: Start pickup, enter the scale reading, switch on what the agent sees, Record.</li><li>Sneha: Accept. Note the code.</li><li>Deccan: type the code, Complete handover. Rate each other.</li><li>Open Receipt on both sides.</li></ol>" +
-      '<p class="small muted" style="margin-top:14px">Prototype with sample data. All people and businesses are fictional. Rupee rates, platform fees and CO2 factors are placeholders. Data lives in this page only and resets on refresh.</p>';
+      '<p class="small muted" style="margin-top:14px">Prototype with sample data. All people and businesses are fictional. Rupee rates, platform fees and CO2 factors are placeholders. ' + (SYNC.live ? "Data is saved in the Serverpod database and shared by everyone who opens this page." : "Data lives in this page only and resets on refresh.") + "</p>";
   }
 
   // ---------- colour and life: banner, entrance, count-up, confetti ----------
@@ -952,21 +953,119 @@
     secDemo: function (d) { securityDemo(d.kind); toast(""); render(); }
   };
 
+
+  // ---------- shared data (Serverpod database) ----------
+  // Accounts, lots and requests are saved by the Serverpod backend (endpoint "looproute",
+  // methods getState and putState), so every device sees the same data and a reload keeps it.
+  // Each action that changes data does: fetch the latest copy, apply the change, save it back
+  // naming the version it started from. If another device saved first, the save is refused and
+  // this device reloads. Opened from a file, or with no server, the page works on its own.
+  var SHARED_ACTS = { login: 1, signup: 1, ff: 1, reset: 1, listLot: 1, withdraw: 1, accept: 1, dispute: 1, newCode: 1, reserve: 1, startPickup: 1,
+    weigh: 1, release: 1, handover: 1, rate: 1, postDemand: 1, closeDemand: 1, setPlan: 1, secDemo: 1 };
+  var SYNC = { base: apiBase(), live: false, version: 0, busy: false, note: "" };
+
+  function apiBase() {
+    var loc = window.location;
+    if (loc.protocol !== "http:" && loc.protocol !== "https:") return "";
+    var m = /^([^.]+)\.serverpod\.space$/.exec(loc.hostname);
+    if (m) return loc.protocol + "//" + m[1] + ".api.serverpod.space";
+    if (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") return loc.protocol + "//" + loc.hostname + ":8080";
+    return "";
+  }
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error("timeout")); }, ms);
+      promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+  function api(method, params) {
+    var body = Object.assign({ method: method }, params || {});
+    return withTimeout(fetch(SYNC.base + "/looproute", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (v) { return typeof v === "string" ? JSON.parse(v) : v; }), 9000);
+  }
+  function fixView() {
+    if (ui.userId && !getAccount(S, ui.userId)) { ui.userId = null; ui.loginStep = "role"; ui.sheet = null; ui.page = ""; }
+    if (ui.lotId && !getLot(S, ui.lotId)) ui.lotId = null;
+  }
+  function pushState(expected) {
+    var json = JSON.stringify(S);
+    if (json.length > 380000) return Promise.reject(new Error("The shared data is full. Use Reset demo data."));
+    return api("putState", { expectedVersion: expected, stateJson: json }).then(function (res) {
+      if (res.ok) { SYNC.version = res.version; return "ok"; }
+      if (res.conflict) return "conflict";
+      throw new Error(res.error || "Could not save.");
+    });
+  }
+  function pullState() {
+    return api("getState").then(function (res) {
+      if (!res.ok) throw new Error("Could not load.");
+      if (res.state) { S = res.state; SYNC.version = res.version; return; }
+      // nothing saved yet: store the starting data
+      return pushState(0).then(function (r) { if (r === "conflict") return pullState(); });
+    });
+  }
+  function whenIdle(fn, waited) {
+    if (!SYNC.busy) { fn(); return; }
+    if ((waited || 0) > 9000) { SYNC.busy = false; fn(); return; }
+    setTimeout(function () { whenIdle(fn, (waited || 0) + 60); }, 60);
+  }
+  function goOffline(note) { SYNC.live = false; SYNC.note = note; }
+  function runAction(name, fn, data, t) {
+    if (!SYNC.live || !SHARED_ACTS[name]) { fn(data, t); return; }
+    whenIdle(function () {
+      var ran = false;
+      SYNC.busy = true;
+      pullState().then(function () {
+        var expected = SYNC.version, before = JSON.stringify(S);
+        fixView(); ran = true; fn(data, t);
+        if (JSON.stringify(S) === before) return;
+        return pushState(expected).then(function (r) {
+          if (r !== "conflict") return;
+          return pullState().then(function () { fixView(); toast("Someone else changed the data at the same moment. Please try again.", "err"); render(); });
+        });
+      }).catch(function (e) {
+        goOffline("Connection lost. Changes from here stay on this device.");
+        if (!ran) fn(data, t);
+        toast(e && /full/.test(e.message) ? e.message : "Connection lost. Working on this device only.", "err");
+        render();
+      }).then(function () { SYNC.busy = false; });
+    });
+  }
+  function startSync() {
+    if (!SYNC.base) return;
+    SYNC.busy = true;
+    pullState().then(function () { SYNC.live = true; }).catch(function () { goOffline("Could not reach the server. This device only."); })
+      .then(function () {
+        SYNC.busy = false; fixView(); render();
+        if (!SYNC.live) return;
+        setInterval(function () {
+          if (!SYNC.live || SYNC.busy || document.hidden) return;
+          var ae = document.activeElement;
+          if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+          SYNC.busy = true;
+          api("getState").then(function (res) {
+            if (res.ok && res.state && res.version !== SYNC.version) { S = res.state; SYNC.version = res.version; fixView(); render(); }
+          }).catch(function () {}).then(function () { SYNC.busy = false; });
+        }, 4000);
+      });
+  }
+
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target.closest("[data-act]") : null;
     if (!t) return;
-    var fn = acts[t.getAttribute("data-act")];
+    var name = t.getAttribute("data-act"), fn = acts[name];
     if (!fn) return;
     var data = {};
     Array.prototype.forEach.call(t.attributes, function (at) { if (at.name.indexOf("data-") === 0) data[at.name.slice(5)] = at.value; });
-    fn(data, t);
+    runAction(name, fn, data, t);
   });
 
   document.addEventListener("submit", function (e) {
     var kind = e.target.getAttribute && e.target.getAttribute("data-form");
     if (!kind) return;
     e.preventDefault();
-    if (acts[kind]) acts[kind]();
+    if (acts[kind]) runAction(kind, acts[kind]);
   });
 
   function onField(e) {
@@ -987,4 +1086,5 @@
   });
 
   render();
+  startSync();
 })();

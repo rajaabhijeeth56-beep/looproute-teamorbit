@@ -1,0 +1,19 @@
+### The shared LoopRoute data (accounts, lots, requests) kept in the database,
+### so every phone or laptop that opens the app sees the same thing.
+### One row per room. The web app uses the room "main".
+class: LoopState
+table: loop_state
+fields:
+  ### Which shared workspace this row belongs to.
+  room: String
+  ### Goes up by one on every save. A save only works if it names the version
+  ### it was based on, so two devices cannot overwrite each other by accident.
+  version: int
+  ### The whole shared state as JSON text.
+  payload: String
+  ### When the row was last saved (UTC).
+  updatedAt: DateTime
+indexes:
+  loop_state_room_idx:
+    fields: room
+    unique: true

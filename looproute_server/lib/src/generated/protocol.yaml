@@ -19,3 +19,5 @@ looproute:
   - rateCard:
   - estimate:
   - settle:
+  - getState:
+  - putState:
